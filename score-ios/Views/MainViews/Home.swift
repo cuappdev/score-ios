@@ -82,8 +82,12 @@ struct score_iosApp: App {
             .environmentObject(session)
             .onChange(of: scenePhase) { _, phase in
                 session.handleScenePhase(phase)
-                if phase == .active {
+                switch phase {
+                case .background: LiveGameStore.shared.suspend()
+                case .active:
+                    LiveGameStore.shared.resume()
                     Task { await AuthManager.shared.uploadLocalFavorites() }
+                default: break
                 }
             }
             .onChange(of: session.showOnboarding) { _, show in

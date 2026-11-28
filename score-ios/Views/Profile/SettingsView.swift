@@ -17,6 +17,8 @@ struct SettingsView: View {
     @State private var showDeleteConfirmation = false
     @State private var showReport = false
     @State private var showAbout = false
+    @State private var isDeleting = false
+    @State private var showDeleteError = false
 
     // MARK: - Rows
 
@@ -32,7 +34,7 @@ struct SettingsView: View {
         if auth.currentUser != nil {
             rows += [
                 SettingsRow(icon: "logout", title: "Log Out", isDestructive: true) {
-                    Task { await auth.logOut() }
+                    logOut()
                 },
                 SettingsRow(icon: "delete_outline", title: "Delete Account", isDestructive: true) {
                     withAnimation(.easeInOut(duration: 0.2)) { showDeleteConfirmation = true }
@@ -65,6 +67,11 @@ struct SettingsView: View {
         }
         .navigationDestination(isPresented: $showAbout) {
             AboutView()
+        }
+        .alert("Couldn't delete your account", isPresented: $showDeleteError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Please try again.")
         }
     }
 
@@ -178,7 +185,7 @@ struct SettingsView: View {
                             .overlay(Capsule().stroke(Constants.Colors.gray_border, lineWidth: 1))
                     }
                     Button {
-                        hideDeleteConfirmation()
+                        deleteAccount()
                     } label: {
                         Text("Delete")
                             .font(Constants.Fonts.Label.medium)
@@ -189,6 +196,7 @@ struct SettingsView: View {
                             .background(Constants.Colors.crimson)
                             .clipShape(Capsule())
                     }
+                    .disabled(isDeleting)
                 }
             }
             .padding(24)
@@ -198,8 +206,32 @@ struct SettingsView: View {
         }
         .transition(.opacity)
     }
+
+    // MARK: - Helpers
+
     private func hideDeleteConfirmation() {
         withAnimation(.easeInOut(duration: 0.2)) { showDeleteConfirmation = false }
+    }
+
+    private func logOut() {
+        Task {
+            await auth.logOut()
+            onReturnToProfile?()
+        }
+    }
+
+    private func deleteAccount() {
+        Task {
+            isDeleting = true
+            do {
+                try await auth.deleteAccount()
+                onReturnToProfile?()
+            } catch {
+                isDeleting = false
+                hideDeleteConfirmation()
+                showDeleteError = true
+            }
+        }
     }
 }
 

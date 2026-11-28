@@ -104,14 +104,14 @@ class NetworkManager {
     }
 
     func loginUser(idToken: String) async throws -> LoginUserMutation.Data.LoginUser {
-        guard let login = try await perform(LoginUserMutation(idToken: idToken)).loginUser else {
+        guard let login = try await perform(LoginUserMutation(idToken: idToken), retry: false).loginUser else {
             throw NetworkError.noData
         }
         return login
     }
 
     func signupUser(idToken: String) async throws -> SignupUserMutation.Data.SignupUser {
-        guard let signup = try await perform(SignupUserMutation(idToken: idToken)).signupUser else {
+        guard let signup = try await perform(SignupUserMutation(idToken: idToken), retry: false).signupUser else {
             throw NetworkError.noData
         }
         return signup
@@ -119,6 +119,16 @@ class NetworkManager {
     
     func logoutUser() async throws {
         _ = try await perform(LogoutUserMutation())
+    }
+    
+    func deleteUser() async throws {
+        _ = try await perform(DeleteUserMutation())
+    }
+    
+    func refreshAccessToken() async throws -> String {
+        let data = try await perform(RefreshAccessTokenMutation(), retry: false)
+        guard let token = data.refreshAccessToken?.newAccessToken else { throw NetworkError.noData }
+        return token
     }
 
     // MARK: - Favorite Teams
@@ -134,10 +144,16 @@ class NetworkManager {
     // MARK: - Helpers
 
     private func perform<Mutation: GraphQLMutation>(
-        _ mutation: Mutation
+        _ mutation: Mutation,
+        retry: Bool = true
     ) async throws -> Mutation.Data where Mutation.ResponseFormat == SingleResponseFormat {
         let response = try await apolloClient.perform(mutation: mutation)
         if let errors = response.errors, !errors.isEmpty {
+            let isUnauthenticated = errors.contains { $0.extensions?["code"] as? String == "UNAUTHENTICATED" }
+            if retry && isUnauthenticated {
+                try await AuthManager.shared.refreshAccessToken()
+                return try await perform(mutation, retry: false)
+            }
             throw NetworkError.graphQL(errors.map(\.localizedDescription).joined(separator: "\n"))
         }
         guard let data = response.data else { throw NetworkError.noData }

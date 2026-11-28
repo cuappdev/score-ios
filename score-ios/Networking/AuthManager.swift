@@ -19,14 +19,15 @@ final class AuthManager: ObservableObject {
 
     // MARK: - Properties
 
-    @Published private(set) var currentUser: User?
     static let shared = AuthManager()
+    @Published private(set) var currentUser: User?
     var accessToken: String? { KeychainHelper.read(KeychainHelper.accessTokenKey) }
     var isSignedIn: Bool { accessToken != nil }
     var hasSkippedSignIn: Bool { UserDefaults.standard.bool(forKey: skippedSignInKey) }
     private let userKey = "currentUser"
     private let localFavoritesKey = "localFavoriteTeams"
     private let skippedSignInKey = "hasSkippedSignIn"
+    private var isUploadingFavorites = false
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: userKey) {
@@ -69,10 +70,27 @@ final class AuthManager: ObservableObject {
     func logOut() async {
         try? await NetworkManager.shared.logoutUser()
         clearSession()
+        skipSignIn()
+    }
+    
+    func deleteAccount() async throws {
+        try await NetworkManager.shared.deleteUser()
+        clearSession()
+        skipSignIn()
     }
     
     func skipSignIn() {
         UserDefaults.standard.set(true, forKey: skippedSignInKey)
+    }
+    
+    func refreshAccessToken() async throws {
+        do {
+            let token = try await NetworkManager.shared.refreshAccessToken()
+            KeychainHelper.save(token, for: KeychainHelper.accessTokenKey)
+        } catch {
+            clearSession()
+            throw error
+        }
     }
 
     // MARK: - User activities
@@ -83,7 +101,8 @@ final class AuthManager: ObservableObject {
     }
     
     var favoriteTeams: [FavoriteTeam] {
-        currentUser?.favoriteTeams ?? localFavoriteTeams
+        guard let user = currentUser else { return localFavoriteTeams }
+        return user.favoriteTeams + localFavoriteTeams.filter { !user.favoriteTeams.contains($0) }
     }
 
     private var localFavoriteTeams: [FavoriteTeam] {
@@ -96,6 +115,30 @@ final class AuthManager: ObservableObject {
             UserDefaults.standard.set(data, forKey: localFavoritesKey)
         }
         objectWillChange.send()
+    }
+    
+    func uploadLocalFavorites() async {
+        guard !isUploadingFavorites else { return }
+        isUploadingFavorites = true
+        defer { isUploadingFavorites = false }
+        let local = Set(localFavoriteTeams)
+        guard !local.isEmpty, let user = currentUser else { return }
+        var teams = Set(user.favoriteTeams)
+        var failed: [FavoriteTeam] = []
+        for team in local.subtracting(teams) {
+            do {
+                try await NetworkManager.shared.addFavoriteTeam(sport: team.sport, gender: team.gender)
+                teams.insert(team)
+            } catch {
+                failed.append(team)
+            }
+        }
+        updateFavoriteTeams(Array(teams))
+        if failed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: localFavoritesKey)
+        } else {
+            saveLocalFavoriteTeams(failed)
+        }
     }
 
     // MARK: - Helpers
@@ -118,26 +161,6 @@ final class AuthManager: ObservableObject {
         KeychainHelper.delete(KeychainHelper.refreshTokenKey)
         currentUser = nil
         UserDefaults.standard.removeObject(forKey: userKey)
-    }
-    
-    private func uploadLocalFavorites() async {
-        let local = Set(localFavoriteTeams)
-        guard !local.isEmpty, let user = currentUser else { return }
-        var teams = Set(user.favoriteTeams)
-        var failed: [FavoriteTeam] = []
-        for team in local.subtracting(teams) {
-            do {
-                try await NetworkManager.shared.addFavoriteTeam(sport: team.sport, gender: team.gender)
-                teams.insert(team)
-            } catch {
-                failed.append(team)
-            }
-        }
-        updateFavoriteTeams(Array(teams))
-        if failed.isEmpty {
-            UserDefaults.standard.removeObject(forKey: localFavoritesKey)
-        } else {
-            saveLocalFavoriteTeams(failed)
-        }
+        UserDefaults.standard.removeObject(forKey: localFavoritesKey)
     }
 }

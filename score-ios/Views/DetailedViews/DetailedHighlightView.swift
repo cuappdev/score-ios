@@ -116,4 +116,5 @@ struct DetailedHighlightsView: View {
         highlightScope: .lastWeek
     )
     .environmentObject(HighlightsViewModel.shared)
+    .environmentObject(AppSession())
 }

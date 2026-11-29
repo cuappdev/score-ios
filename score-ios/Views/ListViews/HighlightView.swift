@@ -63,5 +63,6 @@ struct HighlightView: View {
     NavigationStack {
         HighlightView()
             .environmentObject(HighlightsViewModel.shared)
+            .environmentObject(AppSession())
     }
 }

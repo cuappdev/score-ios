@@ -229,6 +229,10 @@ struct ProfileView: View {
                         highlightScope: .bookmarked
                     )
                     .environmentObject(highlightsVM)
+                    .onAppear {
+                        // Match the Profile carousel (all bookmarks), not a leftover Highlights sport chip.
+                        highlightsVM.selectFilter(.all)
+                    }
                 } label: {
                     HStack {
                         Text("Show all")
@@ -291,6 +295,8 @@ struct ProfileView: View {
                     .background(Capsule().fill(Constants.Colors.crimson))
             }
             .buttonStyle(.plain)
+            .disabled(loginViewModel.isSigningIn)
+            .opacity(loginViewModel.isSigningIn ? 0.7 : 1)
             .padding(.top, 4)
         }
         .padding(.vertical, 28)
@@ -336,6 +342,7 @@ struct ProfileView: View {
     }
     
     private func logIn() {
+        guard !loginViewModel.isSigningIn else { return }
         Task {
             switch await loginViewModel.signIn() {
             case .existingUser:

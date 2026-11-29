@@ -9,6 +9,7 @@ import SwiftUI
 
 struct SearchViewFullScreen: View {
     @EnvironmentObject private var viewModel: HighlightsViewModel
+    @EnvironmentObject private var session: AppSession
     let title: String
     var scope: HighlightsScope
 
@@ -40,8 +41,7 @@ struct SearchViewFullScreen: View {
         let bookmarks = viewModel.filteredBookmarkedHighlights
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return bookmarks }
-        let lowered = query.lowercased()
-        return bookmarks.filter { $0.title.lowercased().contains(lowered) }
+        return bookmarks.filter { $0.title.localizedStandardContains(query) }
     }
 
     var body: some View {
@@ -92,8 +92,9 @@ struct SearchViewFullScreen: View {
                 }
             }
         }
-        .highlightBookmarkChrome(viewModel: viewModel)
+        .highlightBookmarkChrome(viewModel: viewModel, onAuthenticated: handleBookmarkAuthResult)
         .task {
+            viewModel.isSearchCoverPresented = true
             if viewModel.hasNotFetchedYet {
                 await viewModel.loadHighlights()
             }
@@ -101,6 +102,7 @@ struct SearchViewFullScreen: View {
             searchText = viewModel.searchQuery
         }
         .onDisappear {
+            viewModel.isSearchCoverPresented = false
             debounceWorkItem?.cancel()
             debounceWorkItem = nil
             viewModel.clearSearch()
@@ -183,9 +185,18 @@ struct SearchViewFullScreen: View {
         debounceWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + debounceDelay, execute: workItem)
     }
+
+    private func handleBookmarkAuthResult(_ result: AuthManager.AuthResult) {
+        if case .newUser = result {
+            // Drop the search cover before Home swaps to onboarding.
+            dismiss()
+            session.showOnboarding = true
+        }
+    }
 }
 
 #Preview {
     SearchViewFullScreen(title: "Search All Highlights", scope: .recent)
         .environmentObject(HighlightsViewModel.shared)
+        .environmentObject(AppSession())
 }

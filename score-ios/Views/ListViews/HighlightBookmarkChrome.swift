@@ -7,7 +7,22 @@ import SwiftUI
 
 struct HighlightBookmarkChrome: ViewModifier {
     @ObservedObject var viewModel: HighlightsViewModel
+    var presentsSignInSheet: Bool
+    var onAuthenticated: (AuthManager.AuthResult) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var signInSheetPresented: Binding<Bool> {
+        Binding(
+            get: { presentsSignInSheet && viewModel.showSignInToSave },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissSignInToSave()
+                } else if presentsSignInSheet {
+                    viewModel.showSignInToSave = true
+                }
+            }
+        )
+    }
 
     func body(content: Content) -> some View {
         content
@@ -22,17 +37,31 @@ struct HighlightBookmarkChrome: ViewModifier {
                 reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.35),
                 value: viewModel.toastMessage
             )
-            .sheet(isPresented: $viewModel.showSignInToSave) {
+            .sheet(isPresented: signInSheetPresented, onDismiss: {
+                // Swipe-dismiss skips Close/Not now — still clear the pending bookmark.
+                viewModel.dismissSignInToSave()
+            }) {
                 SignInToSaveSheet(
                     onDismiss: viewModel.dismissSignInToSave,
-                    onAuthenticated: viewModel.handleSignInSuccess
+                    onAuthenticated: { result in
+                        viewModel.handleSignInSuccess()
+                        onAuthenticated(result)
+                    }
                 )
             }
     }
 }
 
 extension View {
-    func highlightBookmarkChrome(viewModel: HighlightsViewModel = .shared) -> some View {
-        modifier(HighlightBookmarkChrome(viewModel: viewModel))
+    func highlightBookmarkChrome(
+        viewModel: HighlightsViewModel,
+        presentsSignInSheet: Bool = true,
+        onAuthenticated: @escaping (AuthManager.AuthResult) -> Void = { _ in }
+    ) -> some View {
+        modifier(HighlightBookmarkChrome(
+            viewModel: viewModel,
+            presentsSignInSheet: presentsSignInSheet,
+            onAuthenticated: onAuthenticated
+        ))
     }
 }

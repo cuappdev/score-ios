@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct HighlightsFilterBar: View {
-    @ObservedObject private var viewModel = HighlightsViewModel.shared
+    @EnvironmentObject private var viewModel: HighlightsViewModel
     @ObservedObject private var authManager = AuthManager.shared
 
     private var filters: [HighlightsFilter] {
@@ -41,6 +41,11 @@ struct HighlightsFilterBar: View {
             .onAppear {
                 proxy.scrollTo(viewModel.selectedFilter.id, anchor: .center)
             }
+            .onChange(of: viewModel.selectedFilter) { _, filter in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(filter.id, anchor: .center)
+                }
+            }
             .onChange(of: authManager.currentUser?.favoriteTeams) { _, _ in
                 viewModel.filter()
             }
@@ -57,5 +62,6 @@ struct HighlightsFilterBar: View {
 
 #Preview {
     HighlightsFilterBar()
+        .environmentObject(HighlightsViewModel.shared)
         .padding()
 }

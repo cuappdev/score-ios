@@ -12,6 +12,7 @@ struct MainTabView: View {
     // MARK: Properties
 
     @Binding var selectedTab: MainTab
+    @EnvironmentObject private var session: AppSession
     @StateObject private var gamesViewModel = GamesViewModel.shared
     @StateObject private var highlightViewModel = HighlightsViewModel.shared
 
@@ -57,12 +58,23 @@ struct MainTabView: View {
             .toolbar(.hidden)
             .navigationBarHidden(true)
         }
-        // One sheet host for bookmark auth — avoid stacking `.sheet` on every highlights screen.
-        .highlightBookmarkChrome(viewModel: highlightViewModel)
+        // Suppress sign-in sheet while search cover owns presentation.
+        .highlightBookmarkChrome(
+            viewModel: highlightViewModel,
+            presentsSignInSheet: !highlightViewModel.isSearchCoverPresented,
+            onAuthenticated: handleBookmarkAuthResult
+        )
         .environmentObject(highlightViewModel)
+    }
+
+    private func handleBookmarkAuthResult(_ result: AuthManager.AuthResult) {
+        if case .newUser = result {
+            session.showOnboarding = true
+        }
     }
 }
 
 #Preview {
     MainTabView(selectedTab: .constant(.schedule))
+        .environmentObject(AppSession())
 }

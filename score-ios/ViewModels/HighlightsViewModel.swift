@@ -28,6 +28,8 @@ class HighlightsViewModel: ObservableObject {
     @Published var selectedFilter: HighlightsFilter = .all
 
     @Published var showSignInToSave = false
+    /// True while Highlights search `fullScreenCover` is up — MainTab suppresses its sign-in sheet.
+    @Published var isSearchCoverPresented = false
     @Published private(set) var toastMessage: String?
     @Published private(set) var toastIsError = false
     @Published private(set) var bookmarkedIds: Set<String> = []
@@ -155,9 +157,8 @@ class HighlightsViewModel: ObservableObject {
         if query.isEmpty {
             filteredBySearch = filteredByFilter
         } else {
-            let lowered = query.lowercased()
             filteredBySearch = filteredByFilter.filter {
-                $0.title.lowercased().contains(lowered)
+                $0.title.localizedStandardContains(query)
             }
         }
 
@@ -295,15 +296,14 @@ class HighlightsViewModel: ObservableObject {
     }
 
     func handleSignInSuccess() {
-        showSignInToSave = false
+        // Capture before dismissing — sheet `onDismiss` also clears the pending highlight.
         let pending = pendingBookmarkHighlight
         pendingBookmarkHighlight = nil
-        Task { [weak self] in
-            guard let self else { return }
-            await self.refreshBookmarks(forceNetwork: true)
-            if let pending, !self.isBookmarked(pending) {
-                self.toggleBookmark(for: pending)
-            }
+        showSignInToSave = false
+        // Auth just returned fresh IDs; skip a redundant network refresh before toggling.
+        syncBookmarksFromAuth()
+        if let pending, !isBookmarked(pending) {
+            toggleBookmark(for: pending)
         }
     }
 

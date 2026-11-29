@@ -8,7 +8,7 @@ import SwiftUI
 struct SignInToSaveSheet: View {
     @StateObject private var loginViewModel = LoginViewModel()
     let onDismiss: () -> Void
-    let onAuthenticated: () -> Void
+    let onAuthenticated: (AuthManager.AuthResult) -> Void
 
     private let buttonCornerRadius: CGFloat = 14
 
@@ -23,6 +23,7 @@ struct SignInToSaveSheet: View {
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
                     .modifier(SheetCloseGlass())
+                    .disabled(loginViewModel.isSigningIn)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -42,6 +43,8 @@ struct SignInToSaveSheet: View {
                         .background(Constants.Colors.primary_red, in: .rect(cornerRadius: buttonCornerRadius))
                 }
                 .buttonStyle(.plain)
+                .disabled(loginViewModel.isSigningIn)
+                .opacity(loginViewModel.isSigningIn ? 0.7 : 1)
 
                 Button(action: signIn) {
                     Text("Create an Account")
@@ -56,12 +59,15 @@ struct SignInToSaveSheet: View {
                         }
                 }
                 .buttonStyle(.plain)
+                .disabled(loginViewModel.isSigningIn)
+                .opacity(loginViewModel.isSigningIn ? 0.7 : 1)
 
                 Button("Not now", action: onDismiss)
                     .font(Constants.Fonts.Body.normal)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
+                    .disabled(loginViewModel.isSigningIn)
             }
             .padding(.horizontal, 24)
             .padding(.top, 4)
@@ -71,6 +77,7 @@ struct SignInToSaveSheet: View {
         .alert(loginViewModel.errorText, isPresented: $loginViewModel.didPresentError) {
             Button("OK", role: .cancel) {}
         }
+        .interactiveDismissDisabled(loginViewModel.isSigningIn)
         .presentationDetents([.height(280)])
         .presentationDragIndicator(.visible)
     }
@@ -79,8 +86,8 @@ struct SignInToSaveSheet: View {
         Task {
             // Present Google over this sheet (LoginViewModel uses the top VC).
             // Dismissing first forced a visible pause before anything appeared.
-            guard await loginViewModel.signIn() != nil else { return }
-            onAuthenticated()
+            guard let result = await loginViewModel.signIn() else { return }
+            onAuthenticated(result)
         }
     }
 }
@@ -100,6 +107,6 @@ private struct SheetCloseGlass: ViewModifier {
 #Preview {
     Color.clear
         .sheet(isPresented: .constant(true)) {
-            SignInToSaveSheet(onDismiss: {}, onAuthenticated: {})
+            SignInToSaveSheet(onDismiss: {}, onAuthenticated: { _ in })
         }
 }

@@ -69,7 +69,8 @@ enum Highlight: Identifiable, Equatable {
         guard let sport = Sport(normalizedValue: team.sport), self.sport == sport else {
             return false
         }
-        guard let inferred = inferredGender else { return true }
+        // No API gender field — only claim a team match when the title clearly implies gender.
+        guard let inferred = inferredGender else { return false }
         return inferred == team.sex
     }
 }

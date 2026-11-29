@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HighlightsSearchButton: View {
     @EnvironmentObject private var viewModel: HighlightsViewModel
+    @EnvironmentObject private var session: AppSession
     @State private var showSearch = false
 
     let title: String
@@ -23,10 +24,15 @@ struct HighlightsSearchButton: View {
         .contentShape(Rectangle())
         .fullScreenCover(isPresented: $showSearch) {
             SearchViewFullScreen(title: title, scope: scope)
+                // fullScreenCover does not always inherit environment objects — forward explicitly.
                 .environmentObject(viewModel)
+                .environmentObject(session)
                 .onAppear {
                     viewModel.clearSearch()
                 }
+        }
+        .onChange(of: showSearch) { _, isPresented in
+            viewModel.isSearchCoverPresented = isPresented
         }
     }
 }
@@ -34,4 +40,5 @@ struct HighlightsSearchButton: View {
 #Preview {
     HighlightsSearchButton(title: "Search All Highlights", scope: .all)
         .environmentObject(HighlightsViewModel.shared)
+        .environmentObject(AppSession())
 }

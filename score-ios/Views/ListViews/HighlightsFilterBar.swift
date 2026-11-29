@@ -46,7 +46,7 @@ struct HighlightsFilterBar: View {
                     proxy.scrollTo(filter.id, anchor: .center)
                 }
             }
-            .onChange(of: authManager.currentUser?.favoriteTeams) { _, _ in
+            .onChange(of: authManager.favoriteTeams) { _, _ in
                 viewModel.filter()
             }
         }

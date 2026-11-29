@@ -43,17 +43,26 @@ class HighlightsViewModel: ObservableObject {
     private var bookmarkTasks: [String: Task<Void, Never>] = [:]
     private var pendingBookmarkHighlight: Highlight?
     private var offFeedBookmarks: [Highlight] = []
+    /// Tracks auth identity so bookmark work is cancelled across sign-out / account switch.
+    private var observedAuthUserId: String?
     private var cancellables = Set<AnyCancellable>()
 
     // MARK: - Singleton
     static let shared = HighlightsViewModel()
     private init() {
+        observedAuthUserId = AuthManager.shared.currentUser?.id
         syncBookmarksFromAuth()
         AuthManager.shared.$currentUser
             .receive(on: DispatchQueue.main)
             .dropFirst()
-            .sink { [weak self] _ in
-                self?.syncBookmarksFromAuth()
+            .sink { [weak self] user in
+                guard let self else { return }
+                let newId = user?.id
+                if newId != self.observedAuthUserId {
+                    self.observedAuthUserId = newId
+                    self.cancelInFlightBookmarkOperations()
+                }
+                self.syncBookmarksFromAuth()
             }
             .store(in: &cancellables)
     }
@@ -61,8 +70,13 @@ class HighlightsViewModel: ObservableObject {
     // MARK: - Computed
     var hasNotFetchedYet: Bool { dataState == .idle }
 
+    /// Same merged source Games / Profile use (signed-in teams + local guest teams).
+    private var favoriteTeams: [FavoriteTeam] {
+        AuthManager.shared.favoriteTeams
+    }
+
     var hasFavoriteTeams: Bool {
-        !(AuthManager.shared.currentUser?.favoriteTeams.isEmpty ?? true)
+        !favoriteTeams.isEmpty
     }
 
     /// Kept for call sites that still read a sport selection.
@@ -182,14 +196,12 @@ class HighlightsViewModel: ObservableObject {
     }
 
     private func highlightsMatching(_ filter: HighlightsFilter) -> [Highlight] {
-        let teams = AuthManager.shared.currentUser?.favoriteTeams ?? []
-        return allHighlights.filter { filter.matches($0, favoriteTeams: teams) }
+        allHighlights.filter { filter.matches($0, favoriteTeams: favoriteTeams) }
     }
 
     private func buildFavoritedSections(from highlights: [Highlight]) -> [FavoritedHighlightSection] {
-        let teams = AuthManager.shared.currentUser?.favoriteTeams ?? []
         var seen = Set<String>()
-        let sections = teams.compactMap { team -> FavoritedHighlightSection? in
+        let sections = favoriteTeams.compactMap { team -> FavoritedHighlightSection? in
             let section = FavoritedHighlightSection(
                 team: team,
                 highlights: highlights.filter { $0.matchesFavoriteTeam(team) }
@@ -260,8 +272,7 @@ class HighlightsViewModel: ObservableObject {
     }
 
     func applyingSelectedFilter(to highlights: [Highlight]) -> [Highlight] {
-        let teams = AuthManager.shared.currentUser?.favoriteTeams ?? []
-        return highlights.filter { selectedFilter.matches($0, favoriteTeams: teams) }
+        highlights.filter { selectedFilter.matches($0, favoriteTeams: favoriteTeams) }
     }
 
     func isBookmarked(_ highlight: Highlight) -> Bool {
@@ -275,7 +286,8 @@ class HighlightsViewModel: ObservableObject {
     func toggleBookmark(for highlight: Highlight) {
         guard highlight.isBookmarkable else { return }
 
-        guard AuthManager.shared.isSignedIn else {
+        guard AuthManager.shared.isSignedIn,
+              let sessionUserId = AuthManager.shared.currentUser?.id else {
             pendingBookmarkHighlight = highlight
             showSignInToSave = true
             return
@@ -286,7 +298,7 @@ class HighlightsViewModel: ObservableObject {
 
         pendingBookmarkIds.insert(id)
         bookmarkTasks[id] = Task { [weak self] in
-            await self?.performBookmarkToggle(id: id)
+            await self?.performBookmarkToggle(id: id, sessionUserId: sessionUserId)
         }
     }
 
@@ -313,7 +325,7 @@ class HighlightsViewModel: ObservableObject {
             offFeedBookmarks = []
             bookmarkedHighlights = []
             favoritedSections = []
-            if selectedFilter == .favorited {
+            if selectedFilter == .favorited && !hasFavoriteTeams {
                 selectedFilter = .all
             }
             filter()
@@ -325,7 +337,8 @@ class HighlightsViewModel: ObservableObject {
 
     /// Pulls remote bookmarked videos (including ones older than the feed).
     func refreshBookmarks(forceNetwork: Bool = false) async {
-        guard AuthManager.shared.isSignedIn else {
+        let sessionUserId = AuthManager.shared.currentUser?.id
+        guard AuthManager.shared.isSignedIn, sessionUserId != nil else {
             bookmarkedIds = []
             offFeedBookmarks = []
             bookmarkedHighlights = []
@@ -337,6 +350,7 @@ class HighlightsViewModel: ObservableObject {
         do {
             let remote = try await NetworkManager.shared.fetchMyBookmarkedHighlights(forceNetwork: forceNetwork)
             if Task.isCancelled { return }
+            guard AuthManager.shared.currentUser?.id == sessionUserId else { return }
             let videos = remote.map { YouTubeVideo(from: $0) }.map { Highlight.video($0) }
 
             let fromFeed = allHighlights.filter { bookmarkedIds.contains($0.id) }
@@ -350,11 +364,27 @@ class HighlightsViewModel: ObservableObject {
         }
     }
 
-    private func performBookmarkToggle(id: String) async {
+    private func cancelInFlightBookmarkOperations() {
+        for task in bookmarkTasks.values {
+            task.cancel()
+        }
+        bookmarkTasks.removeAll()
+        pendingBookmarkIds.removeAll()
+        pendingBookmarkHighlight = nil
+        dismissSignInToSave()
+    }
+
+    private func isCurrentSession(_ sessionUserId: String) -> Bool {
+        AuthManager.shared.currentUser?.id == sessionUserId
+    }
+
+    private func performBookmarkToggle(id: String, sessionUserId: String) async {
         defer {
             bookmarkTasks.removeValue(forKey: id)
             pendingBookmarkIds.remove(id)
         }
+
+        guard isCurrentSession(sessionUserId) else { return }
 
         let wasBookmarked = bookmarkedIds.contains(id)
         if wasBookmarked {
@@ -372,12 +402,13 @@ class HighlightsViewModel: ObservableObject {
             } else {
                 try await NetworkManager.shared.addBookmarkedHighlight(highlightId: id)
             }
+            guard isCurrentSession(sessionUserId), !Task.isCancelled else { return }
             // Refresh from network so Profile / Apollo cache stay in sync.
             await refreshBookmarks(forceNetwork: true)
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled else { return }
+            guard isCurrentSession(sessionUserId), !Task.isCancelled else { return }
             if wasBookmarked {
                 bookmarkedIds.insert(id)
             } else {

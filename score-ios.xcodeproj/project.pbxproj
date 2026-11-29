@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		1306847A30AD9401009A2C1E /* NoFavoritesBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1306847930AD93F9009A2C1E /* NoFavoritesBanner.swift */; };
 		1306847E30AE5119009A2C1E /* User.graphql in Resources */ = {isa = PBXBuildFile; fileRef = 1306847D30AE5113009A2C1E /* User.graphql */; };
+		130685C230BCA20C009A2C1E /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130685C130BCA207009A2C1E /* SettingsViewModel.swift */; };
 		130DDDF5306B7BE20060C0E9 /* IntroAnimationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130DDDF4306B7BDD0060C0E9 /* IntroAnimationView.swift */; };
 		130DDDF7306B7C3A0060C0E9 /* IntroAnimationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130DDDF6306B7C2E0060C0E9 /* IntroAnimationViewModel.swift */; };
 		130DDDF9306B7D180060C0E9 /* SportIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130DDDF8306B7D140060C0E9 /* SportIcon.swift */; };
@@ -156,6 +157,7 @@
 /* Begin PBXFileReference section */
 		1306847930AD93F9009A2C1E /* NoFavoritesBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoFavoritesBanner.swift; sourceTree = "<group>"; };
 		1306847D30AE5113009A2C1E /* User.graphql */ = {isa = PBXFileReference; lastKnownFileType = text; path = User.graphql; sourceTree = "<group>"; };
+		130685C130BCA207009A2C1E /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
 		130DDDF4306B7BDD0060C0E9 /* IntroAnimationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntroAnimationView.swift; sourceTree = "<group>"; };
 		130DDDF6306B7C2E0060C0E9 /* IntroAnimationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntroAnimationViewModel.swift; sourceTree = "<group>"; };
 		130DDDF8306B7D140060C0E9 /* SportIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportIcon.swift; sourceTree = "<group>"; };
@@ -580,6 +582,7 @@
 		D87787C62CFFAE3D00EA79E1 /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
+				130685C130BCA207009A2C1E /* SettingsViewModel.swift */,
 				1355E880307619C10065920B /* EditFavSportsViewModel.swift */,
 				130DDDFE306B83730060C0E9 /* LoginViewModel.swift */,
 				130DDDF6306B7C2E0060C0E9 /* IntroAnimationViewModel.swift */,
@@ -863,6 +866,7 @@
 				130DDDF9306B7D180060C0E9 /* SportIcon.swift in Sources */,
 				7626AD6F2E973E08002149CD /* View+CornerRadius.swift in Sources */,
 				B4C8E1A22F3E4B0100A1C002 /* BackButton.swift in Sources */,
+				130685C230BCA20C009A2C1E /* SettingsViewModel.swift in Sources */,
 				B4C8E1A42F3E4B0100A1C004 /* RemoteImage.swift in Sources */,
 				CE528FA22C9651C800C238B5 /* UpcomingGameTile.swift in Sources */,
 				FD5A38DD2D8F30CC00CF5E30 /* RetryErrorView.swift in Sources */,

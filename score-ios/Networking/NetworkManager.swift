@@ -140,6 +140,16 @@ class NetworkManager {
     func removeFavoriteTeam(sport: String, gender: String) async throws {
         _ = try await perform(RemoveFavoriteTeamMutation(sport: sport, gender: gender))
     }
+    
+    // MARK: - Reports
+
+    func createReport(issue: String, sport: String?, description: String?) async throws {
+        _ = try await perform(CreateReportMutation(
+            issue: issue,
+            sport: sport.map { .some($0) } ?? .null,
+            description: description.map { .some($0) } ?? .null
+        ))
+    }
 
     // MARK: - Helpers
 

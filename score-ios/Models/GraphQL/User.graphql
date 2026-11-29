@@ -48,4 +48,8 @@ mutation DeleteUser {
   }
 }
 
-
+mutation CreateReport($issue: String!, $sport: String, $description: String) {
+  createReport(issue: $issue, sport: $sport, description: $description) {
+    __typename
+  }
+}

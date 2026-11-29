@@ -42,8 +42,10 @@ directive @defer(
 ) on FRAGMENT_SPREAD | INLINE_FRAGMENT
 
 type Query {
-  articles(sportsType: String): [ArticleType]
-  youtubeVideos: [YoutubeVideoType]
+  """Get submitted reports with pagination (admin only)."""
+  reports(limit: Int = 100, offset: Int = 0): [ReportType]
+  articles(sportsType: String, gender: String): [ArticleType]
+  youtubeVideos(sport: String, gender: String): [YoutubeVideoType]
   youtubeVideo(id: String!): YoutubeVideoType
   myBookmarkedHighlights: [YoutubeVideoType]
   games(
@@ -71,6 +73,22 @@ type Query {
   me: UserType!
 }
 
+"""A user-submitted bug or data-quality report."""
+type ReportType {
+  id: String!
+  issue: String!
+  sport: String
+  description: String
+  createdAt: DateTime!
+}
+
+"""
+The `DateTime` scalar type represents a DateTime
+value as specified by
+[iso8601](https://en.wikipedia.org/wiki/ISO_8601).
+"""
+scalar DateTime
+
 """
 A GraphQL type representing a news article.
 
@@ -78,6 +96,7 @@ Attributes:
     - title: The title of the article
     - image: The filename of the article's main image
     - sports_type: The specific sport category
+    - gender: The team the article covers, "Mens" or "Womens" (optional)
     - published_at: The publication date
     - url: The URL to the full article
 """
@@ -86,6 +105,7 @@ type ArticleType {
   title: String!
   image: String
   sportsType: String!
+  gender: String
   publishedAt: String!
   url: String!
 }
@@ -101,7 +121,9 @@ Attributes:
     - url: The URL to the video.
     - published_at: The date and time the video was published.
     - duration: The duration of the video (optional).
-    - sportsType: The sport type extracted from the video title.
+    - sport: The sport the video covers (optional).
+    - gender: The team the video covers, "Mens" or "Womens" (optional).
+    - sportsType: Deprecated alias for sport.
 """
 type YoutubeVideoType {
   id: String
@@ -112,6 +134,8 @@ type YoutubeVideoType {
   url: String!
   publishedAt: String!
   duration: String
+  sport: String
+  gender: String
   sportsType: String
 }
 
@@ -205,13 +229,6 @@ type TeamType {
   name: String!
 }
 
-"""
-The `DateTime` scalar type represents a DateTime
-value as specified by
-[iso8601](https://en.wikipedia.org/wiki/ISO_8601).
-"""
-scalar DateTime
-
 """A Cornell team identified by its gender and sport."""
 type FavoriteTeamType {
   gender: String!
@@ -304,6 +321,12 @@ type Mutation {
     """ID of the highlight to remove from bookmarks."""
     highlightId: String!
   ): RemoveBookmarkedHighlight
+
+  """Submit a bug or data-quality report."""
+  createReport(description: String, issue: String!, sport: String): CreateReport
+
+  """Delete a submitted report (admin only)."""
+  deleteReport(reportId: String!): DeleteReport
 }
 
 type CreateGame {
@@ -363,4 +386,12 @@ type AddBookmarkedHighlight {
 
 type RemoveBookmarkedHighlight {
   success: Boolean
+}
+
+type CreateReport {
+  report: ReportType!
+}
+
+type DeleteReport {
+  report: ReportType!
 }

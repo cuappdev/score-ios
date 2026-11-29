@@ -18,8 +18,10 @@ struct ReportView: View {
     @State private var details = ""
     @State private var showErrors = false
     @State private var showSuccess = false
+    @State private var isSubmitting = false
+    @State private var showSubmitError = false
 
-    private let issueOptions = ["Inaccurate scores", "Wrong game time", "Missing game", "Other"]
+    private let issueOptions = ReportIssue.allCases.map(\.title)
     private let sportOptions = Sport.allCases.filter { $0 != .All }.map(\.description)
 
     // MARK: - UI
@@ -56,6 +58,11 @@ struct ReportView: View {
                 },
                 onReturn: onReturnToProfile
             )
+        }
+        .alert("Couldn't send your report", isPresented: $showSubmitError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Please try again.")
         }
     }
 
@@ -120,12 +127,11 @@ struct ReportView: View {
 
     private var submitButton: some View {
         Button {
-            guard issue != nil else {
+            guard let issue, let reportIssue = ReportIssue.allCases.first(where: { $0.title == issue }) else {
                 showErrors = true
                 return
             }
-            // TODO: send the report once the backend supports it
-            showSuccess = true
+            submit(issue: reportIssue.rawValue)
         } label: {
             Text("Submit")
                 .font(Constants.Fonts.Header.h3)
@@ -135,6 +141,7 @@ struct ReportView: View {
                 .background(Constants.Colors.crimson)
                 .clipShape(Capsule())
         }
+        .disabled(isSubmitting)
     }
 
     // MARK: - Helpers
@@ -144,6 +151,24 @@ struct ReportView: View {
         sport = nil
         details = ""
         showErrors = false
+    }
+    
+    private func submit(issue: String) {
+        Task {
+            isSubmitting = true
+            defer { isSubmitting = false }
+            let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
+            do {
+                try await NetworkManager.shared.createReport(
+                    issue: issue,
+                    sport: sport,
+                    description: trimmedDetails.isEmpty ? nil : trimmedDetails
+                )
+                showSuccess = true
+            } catch {
+                showSubmitError = true
+            }
+        }
     }
 }
 
@@ -211,6 +236,24 @@ private struct Dropdown: View {
                     .font(Constants.Fonts.Label.normal)
                     .foregroundStyle(Constants.Colors.crimson)
             }
+        }
+    }
+}
+
+// MARK: - Report Issue
+
+private enum ReportIssue: String, CaseIterable {
+    case inaccurateScores = "INACCURATE_SCORES"
+    case wrongGameTime = "WRONG_GAME_TIME"
+    case missingGame = "MISSING_GAME"
+    case other = "OTHER"
+
+    var title: String {
+        switch self {
+        case .inaccurateScores: return "Inaccurate scores"
+        case .wrongGameTime: return "Wrong game time"
+        case .missingGame: return "Missing game"
+        case .other: return "Other"
         }
     }
 }

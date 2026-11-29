@@ -16,6 +16,7 @@ final class LoginViewModel: ObservableObject {
     // MARK: - Properties
 
     @Published var didPresentError = false
+    @Published private(set) var isSigningIn = false
     @Published var errorText = ""
     private let cornellDomain = "@cornell.edu"
 
@@ -23,6 +24,8 @@ final class LoginViewModel: ObservableObject {
 
     func signIn() async -> AuthManager.AuthResult? {
         guard let idToken = await signInWithGoogle() else { return nil }
+        isSigningIn = true
+        defer { isSigningIn = false }
         do {
             return try await AuthManager.shared.authenticate(idToken: idToken)
         } catch {

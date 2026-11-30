@@ -25,7 +25,13 @@ struct HighlightTile: View {
                 onBookmarkToggle: { onBookmarkToggle?() }
             )
         case .article(let article):
-            HighlightTileArticle(article: article, width: width)
+            HighlightTileArticle(
+                article: article,
+                width: width,
+                isBookmarked: isBookmarked,
+                isBookmarkPending: isBookmarkPending,
+                onBookmarkToggle: { onBookmarkToggle?() }
+            )
         }
     }
 

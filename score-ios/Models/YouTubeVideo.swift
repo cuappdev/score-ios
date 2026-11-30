@@ -45,7 +45,7 @@ struct YouTubeVideo: Identifiable, Equatable {
         )
     }
 
-    init(from gqlYouTubeVideo: MyBookmarkedHighlightsQuery.Data.MyBookmarkedHighlight) {
+    init(from gqlYouTubeVideo: MyBookmarkedHighlightsQuery.Data.MyBookmarkedHighlight.AsYoutubeVideoType) {
         self.init(
             id: gqlYouTubeVideo.id,
             title: gqlYouTubeVideo.title,
@@ -54,7 +54,7 @@ struct YouTubeVideo: Identifiable, Equatable {
             b64Thumbnail: gqlYouTubeVideo.b64Thumbnail,
             url: gqlYouTubeVideo.url,
             publishedAt: gqlYouTubeVideo.publishedAt,
-            sportsType: gqlYouTubeVideo.sportsType,
+            sportsType: gqlYouTubeVideo.videoSportsType,
             duration: gqlYouTubeVideo.duration
         )
     }

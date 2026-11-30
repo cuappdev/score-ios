@@ -10,6 +10,8 @@ import GameAPI
 
 struct Article: Identifiable, Equatable {
     var id: String
+    /// False when `id` is a local fallback — bookmark API needs a real server id.
+    var hasServerId: Bool
     var title: String
     var image: String
     var url: String
@@ -26,11 +28,41 @@ struct Article: Identifiable, Equatable {
     }
 
     init(from gqlArticle: ArticlesQuery.Data.Article) {
-        self.id = gqlArticle.id ?? "article:\(gqlArticle.url)"
-        self.image = gqlArticle.image ?? ""
-        self.title = gqlArticle.title
-        self.url = gqlArticle.url
-        self.publishedAt = gqlArticle.publishedAt
-        self.sport = Sport(normalizedValue: gqlArticle.sportsType) ?? .All
+        self.init(
+            id: gqlArticle.id,
+            title: gqlArticle.title,
+            image: gqlArticle.image,
+            url: gqlArticle.url,
+            publishedAt: gqlArticle.publishedAt,
+            sportsType: gqlArticle.sportsType
+        )
+    }
+
+    init(from gqlArticle: MyBookmarkedHighlightsQuery.Data.MyBookmarkedHighlight.AsArticleType) {
+        self.init(
+            id: gqlArticle.id,
+            title: gqlArticle.title,
+            image: gqlArticle.image,
+            url: gqlArticle.url,
+            publishedAt: gqlArticle.publishedAt,
+            sportsType: gqlArticle.articleSportsType
+        )
+    }
+
+    private init(
+        id: String?,
+        title: String,
+        image: String?,
+        url: String,
+        publishedAt: String,
+        sportsType: String
+    ) {
+        self.hasServerId = id != nil
+        self.id = id ?? "article:\(url)"
+        self.title = title
+        self.image = image ?? ""
+        self.url = url
+        self.publishedAt = publishedAt
+        self.sport = Sport(normalizedValue: sportsType) ?? .All
     }
 }

@@ -47,10 +47,14 @@ enum Highlight: Identifiable, Equatable {
         }
     }
 
-    /// Videos with a real server id only — synthetic `video:…` fallbacks are not API-valid.
+    /// Videos/articles with a real server id only — synthetic `video:…` / `article:…` fallbacks are not API-valid.
     var isBookmarkable: Bool {
-        if case .video(let video) = self { return video.hasServerId }
-        return false
+        switch self {
+        case .video(let video):
+            return video.hasServerId
+        case .article(let article):
+            return article.hasServerId
+        }
     }
 
     /// Best-effort gender from title when the API does not provide one.

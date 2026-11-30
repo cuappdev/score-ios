@@ -351,11 +351,19 @@ class HighlightsViewModel: ObservableObject {
             let remote = try await NetworkManager.shared.fetchMyBookmarkedHighlights(forceNetwork: forceNetwork)
             if Task.isCancelled { return }
             guard AuthManager.shared.currentUser?.id == sessionUserId else { return }
-            let videos = remote.map { YouTubeVideo(from: $0) }.map { Highlight.video($0) }
+            let remoteHighlights: [Highlight] = remote.compactMap { item in
+                if let video = item.asYoutubeVideoType {
+                    return .video(YouTubeVideo(from: video))
+                }
+                if let article = item.asArticleType {
+                    return .article(Article(from: article))
+                }
+                return nil
+            }
 
             let fromFeed = allHighlights.filter { bookmarkedIds.contains($0.id) }
             let fromFeedIds = Set(fromFeed.map(\.id))
-            offFeedBookmarks = videos.filter {
+            offFeedBookmarks = remoteHighlights.filter {
                 bookmarkedIds.contains($0.id) && !fromFeedIds.contains($0.id)
             }
             rebuildBookmarkedHighlightsList()

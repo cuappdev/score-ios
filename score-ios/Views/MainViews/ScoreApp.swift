@@ -27,5 +27,6 @@ struct StateWrapper: View {
     
     var body: some View {
         MainTabView(selectedTab: $selectedTab)
+            .environmentObject(AppSession())
     }
 }

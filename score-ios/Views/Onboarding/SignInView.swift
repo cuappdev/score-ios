@@ -131,6 +131,7 @@ struct SignInView: View {
     }
 
     private func signIn(from button: AuthButton) {
+        guard !loginViewModel.isSigningIn else { return }
         tappedButton = button
         Task {
             switch await loginViewModel.signIn() {
@@ -144,6 +145,7 @@ struct SignInView: View {
         }
     }
 }
+
 
 // MARK: - Fade In
 

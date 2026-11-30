@@ -47,7 +47,7 @@ type Query {
   articles(sportsType: String, gender: String): [ArticleType]
   youtubeVideos(sport: String, gender: String): [YoutubeVideoType]
   youtubeVideo(id: String!): YoutubeVideoType
-  myBookmarkedHighlights: [YoutubeVideoType]
+  myBookmarkedHighlights: [HighlightType]
   games(
     """Number of games to return"""
     limit: Int = 100
@@ -138,6 +138,9 @@ type YoutubeVideoType {
   gender: String
   sportsType: String
 }
+
+"""A bookmarked highlight, either a YouTube video or an article."""
+union HighlightType = YoutubeVideoType | ArticleType
 
 """
 A GraphQL type representing a game.

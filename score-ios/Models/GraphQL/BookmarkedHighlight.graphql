@@ -1,0 +1,36 @@
+mutation AddBookmarkedHighlight($highlightId: String!) {
+  addBookmarkedHighlight(highlightId: $highlightId) {
+    __typename
+  }
+}
+
+mutation RemoveBookmarkedHighlight($highlightId: String!) {
+  removeBookmarkedHighlight(highlightId: $highlightId) {
+    __typename
+  }
+}
+
+query MyBookmarkedHighlights {
+  myBookmarkedHighlights {
+    __typename
+    ... on YoutubeVideoType {
+      id
+      title
+      description
+      thumbnail
+      b64Thumbnail
+      url
+      publishedAt
+      duration
+      videoSportsType: sportsType
+    }
+    ... on ArticleType {
+      id
+      title
+      image
+      articleSportsType: sportsType
+      publishedAt
+      url
+    }
+  }
+}

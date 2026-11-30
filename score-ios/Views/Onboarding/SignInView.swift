@@ -115,6 +115,7 @@ struct SignInView: View {
     }
 
     private func signIn() {
+        guard !loginViewModel.isSigningIn else { return }
         Task {
             switch await loginViewModel.signIn() {
             case .existingUser:

@@ -287,12 +287,19 @@ struct ProfileView: View {
             Button {
                 logIn()
             } label: {
-                Text("Log In")
-                    .font(Constants.Fonts.Label.medium)
-                    .foregroundStyle(Color.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
-                    .background(Capsule().fill(Constants.Colors.crimson))
+                Group {
+                    if loginViewModel.isSigningIn {
+                        ProgressView()
+                            .tint(Constants.Colors.white)
+                    } else {
+                        Text("Log In")
+                            .font(Constants.Fonts.Label.medium)
+                            .foregroundStyle(Constants.Colors.white)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(Capsule().fill(Constants.Colors.crimson))
             }
             .buttonStyle(.plain)
             .disabled(loginViewModel.isSigningIn)

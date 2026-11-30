@@ -9,11 +9,18 @@ import SwiftUI
 
 struct SignInView: View {
 
+    // MARK: - Types
+    
+    private enum AuthButton {
+        case signUp, logIn
+    }
+    
     // MARK: - Properties
 
     @StateObject private var loginViewModel = LoginViewModel()
     @State private var showIntro = !SignInView.hasShownIntro
     @State private var showButtons = SignInView.hasShownIntro
+    @State private var tappedButton: AuthButton?
     static var hasShownIntro = false
     var onSignUp: (() -> Void)?
     var onLogIn: (() -> Void)?
@@ -69,11 +76,9 @@ struct SignInView: View {
         VStack(spacing: buttonsSpacing) {
             VStack(spacing: primaryButtonsSpacing) {
                 Button {
-                    signIn()
+                    signIn(from: .signUp)
                 } label: {
-                    Text("Sign Up")
-                        .font(Constants.Fonts.Header.h3)
-                        .foregroundStyle(Constants.Colors.crimson)
+                    buttonLabel("Sign Up", for: .signUp, tint: Constants.Colors.crimson)
                         .frame(maxWidth: .infinity)
                         .padding(buttonPadding)
                         .background(Constants.Colors.white)
@@ -81,11 +86,9 @@ struct SignInView: View {
                 }
                 .fadeIn(isVisible: showButtons, order: 0)
                 Button {
-                    signIn()
+                    signIn(from: .logIn)
                 } label: {
-                    Text("Log In")
-                        .font(Constants.Fonts.Header.h3)
-                        .foregroundStyle(Constants.Colors.white)
+                    buttonLabel("Log In", for: .logIn, tint: Constants.Colors.white)
                         .frame(maxWidth: .infinity)
                         .padding(buttonPadding)
                         .background(Constants.Colors.crimson)
@@ -104,6 +107,19 @@ struct SignInView: View {
             }
             .fadeIn(isVisible: showButtons, order: 2)
         }
+        .disabled(loginViewModel.isSigningIn)
+    }
+
+    @ViewBuilder
+    private func buttonLabel(_ title: String, for button: AuthButton, tint: Color) -> some View {
+        if loginViewModel.isSigningIn && tappedButton == button {
+            ProgressView()
+                .tint(tint)
+        } else {
+            Text(title)
+                .font(Constants.Fonts.Header.h3)
+                .foregroundStyle(tint)
+        }
     }
 
     // MARK: - Helpers
@@ -114,8 +130,9 @@ struct SignInView: View {
         showButtons = true
     }
 
-    private func signIn() {
+    private func signIn(from button: AuthButton) {
         guard !loginViewModel.isSigningIn else { return }
+        tappedButton = button
         Task {
             switch await loginViewModel.signIn() {
             case .existingUser:
@@ -128,6 +145,7 @@ struct SignInView: View {
         }
     }
 }
+
 
 // MARK: - Fade In
 

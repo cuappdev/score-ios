@@ -14,11 +14,9 @@ struct SettingsView: View {
     var onReturnToProfile: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var auth = AuthManager.shared
-    @State private var showDeleteConfirmation = false
+    @StateObject private var viewModel = SettingsViewModel()
     @State private var showReport = false
     @State private var showAbout = false
-    @State private var isDeleting = false
-    @State private var showDeleteError = false
 
     // MARK: - Rows
 
@@ -34,10 +32,13 @@ struct SettingsView: View {
         if auth.currentUser != nil {
             rows += [
                 SettingsRow(icon: "logout", title: "Log Out", isDestructive: true) {
-                    logOut()
+                    Task {
+                        await viewModel.logOut()
+                        onReturnToProfile?()
+                    }
                 },
                 SettingsRow(icon: "delete_outline", title: "Delete Account", isDestructive: true) {
-                    withAnimation(.easeInOut(duration: 0.2)) { showDeleteConfirmation = true }
+                    viewModel.showDeleteConfirmation = true
                 }
             ]
         }
@@ -56,10 +57,11 @@ struct SettingsView: View {
             }
         }
         .overlay {
-            if showDeleteConfirmation {
+            if viewModel.showDeleteConfirmation {
                 deleteConfirmation
             }
         }
+        .animation(.easeInOut(duration: 0.2), value: viewModel.showDeleteConfirmation)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showReport) {
@@ -68,7 +70,7 @@ struct SettingsView: View {
         .navigationDestination(isPresented: $showAbout) {
             AboutView()
         }
-        .alert("Couldn't delete your account", isPresented: $showDeleteError) {
+        .alert("Couldn't delete your account", isPresented: $viewModel.showDeleteError) {
             Button("OK", role: .cancel) { }
         } message: {
             Text("Please try again.")
@@ -161,7 +163,7 @@ struct SettingsView: View {
         ZStack {
             Color.black.opacity(0.3)
                 .ignoresSafeArea()
-                .onTapGesture { hideDeleteConfirmation() }
+                .onTapGesture { viewModel.showDeleteConfirmation = false }
             VStack(spacing: 24) {
                 VStack(spacing: 8) {
                     Text("Delete your account?")
@@ -174,7 +176,7 @@ struct SettingsView: View {
                 }
                 HStack(spacing: 8) {
                     Button {
-                        hideDeleteConfirmation()
+                        viewModel.showDeleteConfirmation = false
                     } label: {
                         Text("Keep account")
                             .font(Constants.Fonts.Label.medium)
@@ -185,7 +187,11 @@ struct SettingsView: View {
                             .overlay(Capsule().stroke(Constants.Colors.gray_border, lineWidth: 1))
                     }
                     Button {
-                        deleteAccount()
+                        Task {
+                            if await viewModel.deleteAccount() {
+                                onReturnToProfile?()
+                            }
+                        }
                     } label: {
                         Text("Delete")
                             .font(Constants.Fonts.Label.medium)
@@ -196,7 +202,7 @@ struct SettingsView: View {
                             .background(Constants.Colors.crimson)
                             .clipShape(Capsule())
                     }
-                    .disabled(isDeleting)
+                    .disabled(viewModel.isDeleting)
                 }
             }
             .padding(24)
@@ -205,33 +211,6 @@ struct SettingsView: View {
             .padding(.horizontal, 74)
         }
         .transition(.opacity)
-    }
-
-    // MARK: - Helpers
-
-    private func hideDeleteConfirmation() {
-        withAnimation(.easeInOut(duration: 0.2)) { showDeleteConfirmation = false }
-    }
-
-    private func logOut() {
-        Task {
-            await auth.logOut()
-            onReturnToProfile?()
-        }
-    }
-
-    private func deleteAccount() {
-        Task {
-            isDeleting = true
-            do {
-                try await auth.deleteAccount()
-                onReturnToProfile?()
-            } catch {
-                isDeleting = false
-                hideDeleteConfirmation()
-                showDeleteError = true
-            }
-        }
     }
 }
 
